@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nhà Hàng Bếp Vàng - Chiên, Rán, Ngâm, Sốt & Phục Vụ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    body{font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;background:#efe2cc;color:#2c2118;margin:0;padding:0;overflow:hidden;height:100dvh;display:flex;flex-direction:column}
+    .mode-btn{transition:all .2s cubic-bezier(.25,.8,.25,1);border-radius:10px;font-weight:600}
+    .mode-btn.active{background:#a8431a;color:#fff;box-shadow:0 3px 10px rgba(168,67,26,.38)}
+    .mode-btn.inactive{background:#e4d4b8;color:#4a3828}
+    .mode-btn.inactive:hover{background:#d9c7a6}
+    .food-pill{transition:all .16s;background:#faf4e8;border:1.5px solid #dfc9a4;color:#2c2118;flex:0 0 auto;position:relative}
+    .food-pill:hover{background:#fffaf0;transform:translateY(-1px)}
+    .food-pill.active{background:#a8431a;border-color:#a8431a;color:#fff;box-shadow:0 2px 7px rgba(168,67,26,.3)}
+    .food-pill.selected{background:#2d6a4f;border-color:#2d6a4f;color:#fff;box-shadow:0 2px 7px rgba(45,106,79,.3)}
+    .food-pill.selected::after{content:'✓';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#52b788;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
+    .no-scrollbar::-webkit-scrollbar{display:none}
+    .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+    .circle-action-btn{width:52px;height:52px;border-radius:9999px;background:#faf4e8;color:#2c2118;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.8);transition:transform .15s,box-shadow .15s,background .15s;cursor:pointer}
+    @media(min-width:640px){.circle-action-btn{width:56px;height:56px}}
+    .circle-action-btn:hover{background:#fffaf0;transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+    .circle-action-btn:active{transform:scale(.93)}
+    #gameCanvas{touch-action:none;cursor:grab;display:block;width:100%;height:100%}
+    #gameCanvas.grabbing{cursor:grabbing}
+    @keyframes fadeSlideUp{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+    .toast-anim{animation:fadeSlideUp .25s ease-out forwards}
+    @keyframes pulseUrgent{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+    .urgent-pulse{animation:pulseUrgent 1s infinite ease-in-out}
+    .recipe-card{background:#f5ebe0;border:1px solid #dfc9a4;border-radius:12px;padding:10px 12px;text-align:left;transition:background .15s;width:100%}
+    .recipe-card:hover{background:#ebe0d0}
+  </style>
+</head>
+<body>
+<header class="w-full bg-[#faf6ed] border-b border-[#e4d4b8] px-3 sm:px-4 py-2 flex items-center justify-between shrink-0 z-20">
+  <button id="presetMenuBtn" class="p-2 rounded-lg hover:bg-[#f0e6d4] transition text-[#2c2118]">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div class="flex items-center gap-2.5">
+    <h1 class="text-[14px] sm:text-[17px] font-semibold text-[#2c2118]">Nhà Hàng Bếp Vàng</h1>
+    <div class="flex items-center gap-1 bg-[#f6e2a8] border border-[#d9b45a] text-[#6b4706] px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold"><span>🪙</span><span id="coinCountDisplay">0</span></div>
+  </div>
+  <div class="flex items-center gap-1">
+    <button id="accountBtn" title="Tài khoản" class="px-2 py-1 rounded-md bg-[#f0e6d4] hover:bg-[#e5d9c0] text-[11px] font-bold text-[#2c2118] max-w-[72px] truncate">👤</button>
+    <button id="langToggleBtn" class="px-2 py-1 rounded-md bg-[#f0e6d4] hover:bg-[#e5d9c0] text-[11px] font-bold text-[#2c2118]">VI</button>
+    <button id="soundToggleBtn" class="p-1.5 rounded-full hover:bg-[#f0e6d4] text-[#2c2118]">
+      <svg id="iconSoundOn" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <svg id="iconSoundOff" class="hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+    </button>
+    <button id="infoBtn" class="p-1.5 rounded-full hover:bg-[#f0e6d4] text-[#2c2118]">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    </button>
+  </div>
+</header>
+<main class="relative flex-1 flex flex-col items-center justify-between w-full max-w-3xl mx-auto overflow-hidden">
+  <div class="w-full pt-2 pb-1 px-3 z-10 flex flex-col items-center gap-1.5 shrink-0">
+    <div class="flex items-center justify-center gap-1.5 flex-wrap">
+      <button id="btnMethodFry" data-method="fry" class="mode-btn active px-3 py-1.5 text-xs sm:text-sm">Chiên</button>
+      <button id="btnMethodPanFry" data-method="panfry" class="mode-btn inactive px-3 py-1.5 text-xs sm:text-sm">Rán</button>
+      <button id="btnMethodSoak" data-method="soak" class="mode-btn inactive px-3 py-1.5 text-xs sm:text-sm">Ngâm</button>
+      <button id="btnMethodSauce" data-method="sauce" class="mode-btn inactive px-3 py-1.5 text-xs sm:text-sm">Sốt</button>
+    </div>
+    <div class="w-full flex items-center gap-1.5">
+      <div id="foodSelectorBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+      <button id="btnCombine" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-[#2d6a4f] hover:bg-[#245a42] active:scale-95 text-white text-[11px] font-semibold flex items-center gap-1"><span>🔗</span><span id="labelCombine">Kết hợp</span></button>
+      <button id="btnRecipes" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-[#6b4c9a] hover:bg-[#5a3d85] active:scale-95 text-white text-[11px] font-semibold flex items-center gap-1"><span>📖</span><span id="labelRecipes">Công thức</span></button>
+    </div>
+    <div id="selectedInfo" class="hidden w-full text-center text-[11px] text-[#2d6a4f] font-medium">Đã chọn: <span id="selectedListText"></span></div>
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 px-1">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btnAddCustomer" class="px-3 py-1.5 rounded-xl bg-[#a8431a] hover:bg-[#8f3815] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🪑</span><span id="labelAddGuest">Mời khách</span></button>
+        <button id="btnServeGuest" class="px-3 py-1.5 rounded-xl bg-[#b87324] hover:bg-[#9d601b] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🍽️</span><span id="labelServeGuest">Đưa món</span></button>
+        <button id="btnRemindPay" class="px-3 py-1.5 rounded-xl bg-[#c93b2b] hover:bg-[#ad3022] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🔔</span><span id="labelRemindPay">Nhắc trả tiền</span><span id="unpaidBadgeCount" class="hidden ml-0.5 px-1.5 rounded-full bg-white text-[#c93b2b] text-[10px] font-extrabold">0</span></button>
+        <button id="btnGrabFoods" class="px-3 py-1.5 rounded-xl bg-[#2d6a4f] hover:bg-[#245a42] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🧺</span><span id="labelGrab">Lấy đồ</span></button>
+        <button id="btnAutoCook" class="px-3 py-1.5 rounded-xl bg-[#1d4e89] hover:bg-[#163d6b] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🔥</span><span id="labelAutoCook">Auto nấu</span></button>
+        <button id="btnAutoServe" class="px-3 py-1.5 rounded-xl bg-[#6b4c9a] hover:bg-[#5a3d85] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>🤖</span><span id="labelAutoServe">Auto phục vụ</span></button>
+        <button id="btnUpgrade" class="px-3 py-1.5 rounded-xl bg-[#b87324] hover:bg-[#9d601b] active:scale-95 text-white text-xs font-semibold flex items-center gap-1"><span>⬆️</span><span id="labelUpgrade">Nâng cấp</span></button>
+      </div>
+      <div id="cookStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e4d4b8]/90 text-[11px] font-medium text-[#4a3828]">
+        <span id="cookDot" class="w-2 h-2 rounded-full bg-rose-400"></span><span id="cookText">Sống (0%)</span>
+      </div>
+    </div>
+  </div>
+  <div id="canvasContainer" class="relative flex-1 w-full flex items-center justify-center min-h-0"><canvas id="gameCanvas"></canvas></div>
+  <div class="w-full pb-4 pt-1.5 px-6 flex flex-col items-center gap-1.5 z-10 shrink-0">
+    <div class="flex items-center justify-center gap-5 sm:gap-7">
+      <button id="btnUpload" class="circle-action-btn" title="Tải ảnh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button>
+      <input type="file" id="fileInput" accept="image/*" class="hidden">
+      <button id="btnReset" class="circle-action-btn" title="Khôi phục"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button id="btnPresetCycle" class="circle-action-btn" title="Đổi món"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></button>
+      <button id="btnDownload" class="circle-action-btn" title="Tải PNG"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+    </div>
+    <p id="helperCaption" class="text-[11px] text-[#6d5c48] text-center">Chọn nhiều nguyên liệu → Kết hợp • Công thức không cháy • Phục vụ 30s → 100 xu</p>
+  </div>
+</main>
+<div id="presetModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+    <div class="flex items-center justify-between mb-3"><h2 id="modalMenuTitle" class="text-base font-semibold">Chọn nguyên liệu</h2><button id="closePresetModal" class="p-1.5 rounded-lg hover:bg-[#f0e6d4]">✕</button></div>
+    <div id="modalFoodGrid" class="grid grid-cols-2 gap-2 mb-4 max-h-64 overflow-y-auto"></div>
+    <button id="modalUploadTrigger" class="w-full py-2.5 rounded-xl bg-[#a8431a] hover:bg-[#8f3815] text-white text-sm font-medium flex items-center justify-center gap-2"><span>📷</span><span id="modalUploadText">Tải ảnh từ thiết bị</span></button>
+  </div>
+</div>
+<div id="recipeModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-3"><h2 class="text-base font-semibold">📖 Menu Công Thức</h2><button id="closeRecipeModal" class="p-1.5 rounded-lg hover:bg-[#f0e6d4]">✕</button></div>
+    <p class="text-xs text-[#6d5c48] mb-3">Chọn đúng nguyên liệu rồi bấm <strong>Kết hợp</strong>. Làm theo công thức thì <strong>không bị cháy</strong>!</p>
+    <div id="recipeList" class="space-y-2"></div>
+    <button id="closeRecipeBtn" class="w-full mt-4 py-2.5 rounded-xl bg-[#6b4c9a] text-white font-medium text-sm hover:bg-[#5a3d85]">OK</button>
+  </div>
+</div>
+<div id="infoModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <div class="flex items-center justify-between mb-3"><h2 class="text-lg font-bold">Nhà Hàng Bếp Vàng</h2><button id="closeInfoModal" class="p-1.5 rounded-lg hover:bg-[#f0e6d4]">✕</button></div>
+    <p class="text-sm text-[#4a3828] mb-3">Chọn nhiều nguyên liệu → Kết hợp. Nấu theo công thức không cháy. Phục vụ khách 30 giây nhận 100 xu!</p>
+    <ul class="text-sm text-[#4a3828] space-y-1.5 mb-5 bg-[#f5ebe0] p-3.5 rounded-xl">
+      <li><strong>• Chọn nhiều + Kết hợp:</strong> Bấm nguyên liệu (xanh) rồi Kết hợp.</li>
+      <li><strong>• Công thức:</strong> Xem 📖 — làm đúng không cháy.</li>
+      <li><strong>• Chiên/Rán/Ngâm/Sốt:</strong> Hiệu ứng dầu, bọt, âm thanh.</li>
+      <li><strong>• Khách 30s:</strong> Ăn xong ném 100 xu. Quên → Nhắc trả tiền.</li>
+      <li><strong>• Lưu máy:</strong> LocalStorage tự lưu ngôn ngữ, xu, tùy chỉnh.</li>
+    </ul>
+    <button id="closeInfoBtn" class="w-full py-2.5 rounded-xl bg-[#a8431a] text-white font-medium text-sm hover:bg-[#8f3815]">OK</button>
+  </div>
+</div>
+
+<div id="authModal" class="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+    <div class="flex items-center justify-between mb-2">
+      <h2 id="authTitle" class="text-base font-semibold text-[#2c2118]">Đăng nhập / Tạo tài khoản</h2>
+      <button id="closeAuthModal" class="p-1.5 rounded-lg hover:bg-[#f0e6d4] text-[#5c4a38] hidden">✕</button>
+    </div>
+    <p id="authHint" class="text-xs text-[#6d5c48] mb-3">Tài khoản lưu trên máy (LocalStorage). Mỗi tài khoản có số xu riêng.</p>
+    <div class="flex gap-2 mb-3">
+      <button id="tabLogin" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#a8431a] text-white">Đăng nhập</button>
+      <button id="tabRegister" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#e4d4b8] text-[#4a3828]">Tạo tài khoản</button>
+    </div>
+    <div class="space-y-2.5">
+      <div>
+        <label class="text-[11px] font-medium text-[#4a3828]" for="authUsername">Tên đăng nhập</label>
+        <input id="authUsername" type="text" autocomplete="username" maxlength="20" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#dfc9a4] bg-white text-sm text-[#2c2118] outline-none focus:border-[#a8431a]" placeholder="vd: chef01">
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-[#4a3828]" for="authPassword">Mật khẩu</label>
+        <input id="authPassword" type="password" autocomplete="current-password" maxlength="32" class="mt-1 w-full px-3 py-2 rounded-xl border border-[#dfc9a4] bg-white text-sm text-[#2c2118] outline-none focus:border-[#a8431a]" placeholder="••••••">
+      </div>
+      <p id="authError" class="text-[11px] text-[#c93b2b] hidden"></p>
+      <button id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-[#a8431a] hover:bg-[#8f3815] text-white text-sm font-semibold">Đăng nhập</button>
+      <button id="authGuestBtn" class="w-full py-2 rounded-xl bg-[#e4d4b8] hover:bg-[#d9c7a6] text-[#4a3828] text-xs font-semibold">Chơi khách (không lưu tài khoản)</button>
+    </div>
+  </div>
+</div>
+<div id="accountPanel" class="fixed inset-0 bg-black/40 z-[60] hidden items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-base font-semibold text-[#2c2118]">Tài khoản</h2>
+      <button id="closeAccountPanel" class="p-1.5 rounded-lg hover:bg-[#f0e6d4]">✕</button>
+    </div>
+    <div class="bg-[#f5ebe0] rounded-xl p-3 mb-3 text-sm text-[#2c2118]">
+      <div>Người chơi: <strong id="accountNameDisplay">—</strong></div>
+      <div class="mt-1">Xu: <strong id="accountCoinsDisplay">0</strong> 🪙</div>
+    </div>
+    <button id="logoutBtn" class="w-full py-2.5 rounded-xl bg-[#c93b2b] hover:bg-[#ad3022] text-white text-sm font-semibold">Đăng xuất</button>
+  </div>
+</div>
+
+<div id="upgradeModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-4">
+  <div class="bg-[#faf6ed] border border-[#e4d4b8] rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-base font-semibold text-[#2c2118]">⬆️ Nâng cấp nhà hàng</h2>
+      <button id="closeUpgradeModal" class="p-1.5 rounded-lg hover:bg-[#f0e6d4]">✕</button>
+    </div>
+    <p class="text-xs text-[#6d5c48] mb-2">Xu hiện có: <strong id="upgradeCoinsLabel">0</strong> 🪙</p>
+    <div id="upgradeList" class="space-y-2"></div>
+    <button id="closeUpgradeBtn" class="w-full mt-4 py-2.5 rounded-xl bg-[#b87324] text-white font-medium text-sm hover:bg-[#9d601b]">OK</button>
+  </div>
+</div>
+<div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-[#2c2118]/92 text-white text-xs sm:text-sm px-4 py-2 rounded-full shadow-lg pointer-events-none hidden z-50"></div>
+<script>
+/* Full game script - multi-select, combine, recipes, no-burn, all original features */
+(function(){
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d'),container=document.getElementById('canvasContainer');
+const methodButtons=document.querySelectorAll('.mode-btn[data-method]');
+const foodSelectorBar=document.getElementById('foodSelectorBar'),modalFoodGrid=document.getElementById('modalFoodGrid');
+const selectedInfo=document.getElementById('selectedInfo'),selectedListText=document.getElementById('selectedListText');
+const btnAddCustomer=document.getElementById('btnAddCustomer'),btnServeGuest=document.getElementById('btnServeGuest');
+const btnRemindPay=document.getElementById('btnRemindPay'),unpaidBadgeCount=document.getElementById('unpaidBadgeCount');
+const coinCountDisplay=document.getElementById('coinCountDisplay'),btnCombine=document.getElementById('btnCombine'),btnRecipes=document.getElementById('btnRecipes');
+const btnUpload=document.getElementById('btnUpload'),fileInput=document.getElementById('fileInput');
+const btnReset=document.getElementById('btnReset'),btnPresetCycle=document.getElementById('btnPresetCycle'),btnDownload=document.getElementById('btnDownload');
+const langToggleBtn=document.getElementById('langToggleBtn'),soundToggleBtn=document.getElementById('soundToggleBtn');
+const iconSoundOn=document.getElementById('iconSoundOn'),iconSoundOff=document.getElementById('iconSoundOff');
+const cookDot=document.getElementById('cookDot'),cookText=document.getElementById('cookText'),helperCaption=document.getElementById('helperCaption'),toastEl=document.getElementById('toast');
+const presetMenuBtn=document.getElementById('presetMenuBtn'),presetModal=document.getElementById('presetModal'),closePresetModal=document.getElementById('closePresetModal'),modalUploadTrigger=document.getElementById('modalUploadTrigger');
+const recipeModal=document.getElementById('recipeModal'),closeRecipeModal=document.getElementById('closeRecipeModal'),closeRecipeBtn=document.getElementById('closeRecipeBtn'),recipeList=document.getElementById('recipeList');
+const infoBtn=document.getElementById('infoBtn'),infoModal=document.getElementById('infoModal'),closeInfoModal=document.getElementById('closeInfoModal'),closeInfoBtn=document.getElementById('closeInfoBtn');
+
+const FOODS=[
+{id:'chicken',vi:'Gà',en:'Chicken',emoji:'🍗'},{id:'greens',vi:'Rau',en:'Greens',emoji:'🥬'},
+{id:'carrot',vi:'Cà rốt',en:'Carrot',emoji:'🥕'},{id:'tomato',vi:'Cà chua',en:'Tomato',emoji:'🍅'},
+{id:'shrimp',vi:'Tôm',en:'Shrimp',emoji:'🍤'},{id:'potato',vi:'Khoai tây',en:'Potato',emoji:'🥔'},
+{id:'tofu',vi:'Đậu hũ',en:'Tofu',emoji:'🧊'},{id:'fish',vi:'Cá',en:'Fish',emoji:'🐟'},
+{id:'mushroom',vi:'Nấm',en:'Mushroom',emoji:'🍄'},{id:'enoki',vi:'Nấm kim châm',en:'Enoki',emoji:'🌿'},
+{id:'noodles',vi:'Mì',en:'Noodles',emoji:'🍜'},
+{id:'beef',vi:'Bò',en:'Beef',emoji:'🥩'},{id:'egg',vi:'Trứng',en:'Egg',emoji:'🥚'},
+{id:'corn',vi:'Bắp',en:'Corn',emoji:'🌽'},{id:'broccoli',vi:'Súp lơ',en:'Broccoli',emoji:'🥦'},
+{id:'onion',vi:'Hành',en:'Onion',emoji:'🧅'},{id:'bacon',vi:'Ba chỉ',en:'Bacon',emoji:'🥓'},
+{id:'rice',vi:'Cơm',en:'Rice',emoji:'🍚'}
+];
+const RECIPES=[
+{ingredients:['noodles','mushroom'],vi:'Mì xào nấm',en:'Mushroom Noodles',sauce:true,noBurn:true},
+{ingredients:['noodles','enoki'],vi:'Mì nấm kim châm',en:'Enoki Noodles',sauce:true,noBurn:true},
+{ingredients:['noodles','shrimp'],vi:'Mì tôm',en:'Shrimp Noodles',sauce:true,noBurn:true},
+{ingredients:['noodles','chicken'],vi:'Mì gà',en:'Chicken Noodles',sauce:true,noBurn:true},
+{ingredients:['noodles','tofu'],vi:'Mì đậu hũ',en:'Tofu Noodles',sauce:false,noBurn:true},
+{ingredients:['noodles','greens'],vi:'Mì rau',en:'Veggie Noodles',sauce:false,noBurn:true},
+{ingredients:['mushroom','enoki'],vi:'Nấm thập cẩm',en:'Mixed Mushrooms',sauce:true,noBurn:true},
+{ingredients:['chicken','mushroom'],vi:'Gà xào nấm',en:'Chicken Mushroom',sauce:true,noBurn:true},
+{ingredients:['tofu','mushroom'],vi:'Đậu hũ nấm',en:'Tofu Mushroom',sauce:true,noBurn:true},
+{ingredients:['shrimp','greens'],vi:'Tôm xào rau',en:'Shrimp Greens',sauce:false,noBurn:true},
+{ingredients:['potato','carrot'],vi:'Rau củ chiên',en:'Fried Veggies',sauce:false,noBurn:true},
+{ingredients:['fish','greens'],vi:'Cá hấp rau',en:'Steamed Fish Greens',sauce:false,noBurn:true},
+{ingredients:['noodles','mushroom','shrimp'],vi:'Mì hải sản nấm',en:'Seafood Mushroom Noodles',sauce:true,noBurn:true},
+{ingredients:['noodles','chicken','greens'],vi:'Mì gà rau',en:'Chicken Veggie Noodles',sauce:true,noBurn:true},
+{ingredients:['tofu','enoki','greens'],vi:'Đậu hũ kim châm',en:'Tofu Enoki Greens',sauce:true,noBurn:true},
+{ingredients:['beef','onion'],vi:'Bò xào hành',en:'Beef Onion',sauce:true,noBurn:true},
+{ingredients:['beef','broccoli'],vi:'Bò xào súp lơ',en:'Beef Broccoli',sauce:true,noBurn:true},
+{ingredients:['egg','bacon'],vi:'Trứng ba chỉ',en:'Egg Bacon',sauce:false,noBurn:true},
+{ingredients:['rice','egg'],vi:'Cơm chiên trứng',en:'Egg Fried Rice',sauce:false,noBurn:true},
+{ingredients:['rice','shrimp'],vi:'Cơm tôm',en:'Shrimp Rice',sauce:true,noBurn:true},
+{ingredients:['bacon','mushroom'],vi:'Ba chỉ nấm',en:'Bacon Mushroom',sauce:true,noBurn:true},
+{ingredients:['corn','carrot'],vi:'Bắp cà rốt',en:'Corn Carrot',sauce:false,noBurn:true},
+{ingredients:['noodles','beef'],vi:'Mì bò',en:'Beef Noodles',sauce:true,noBurn:true},
+{ingredients:['rice','beef','onion'],vi:'Cơm bò hành',en:'Beef Onion Rice',sauce:true,noBurn:true}
+];
+const I18N={
+vi:{fry:'Chiên',panfry:'Rán',soak:'Ngâm',sauce:'Sốt',addGuest:'Mời khách',serveGuest:'Đưa món',remindPay:'Nhắc trả tiền',combine:'Kết hợp',recipes:'Công thức',
+caption:'Chọn nhiều nguyên liệu → Kết hợp • Công thức không cháy • Phục vụ 30s → 100 xu',menuTitle:'Chọn nguyên liệu',uploadText:'Tải ảnh từ thiết bị',
+raw:'Sống',cooking:'Đang chế biến',golden:'Chín vàng ngon!',sauced:'Đã thêm sốt!',burnt:'Hơi cháy rồi!',perfect:'Hoàn hảo!',
+guestSat:'Một khách vừa ngồi vào ghế!',allSeatsFull:'Tất cả ghế đều đã có khách!',needCookFirst:'Hãy chế biến món trước khi đưa cho khách!',noWaitingGuest:'Hiện không có khách nào đang đợi món!',
+servedGuest:(n,s)=>`Đã đưa món cho ${n}! Đang ăn (${s}s)...`,tossedCoins:n=>`${n} ăn xong và ném 100 xu vào bát! +100 🪙`,
+forgotPay:n=>`${n} ăn xong nhưng quên trả tiền! Bấm "Nhắc trả tiền"!`,remindedPay:n=>`Đã nhắc ${n}! Khách ném 100 xu vào bát! +100 🪙`,
+noUnpaid:'Không có khách nào đang quên trả tiền!',customLoaded:'Đã tải ảnh riêng!',sauceApplied:'Đã thêm nước sốt bóng ngon!',
+needSelect:'Chọn ít nhất 2 nguyên liệu rồi bấm Kết hợp!',combined:n=>`Đã kết hợp: ${n}!`,recipeMatch:n=>`Công thức đúng: ${n} — không cháy!`,recipeNoMatch:'Kết hợp tự do (không có trong công thức)'},
+en:{fry:'Deep Fry',panfry:'Pan Fry',soak:'Soak',sauce:'Sauce',addGuest:'Seat Guest',serveGuest:'Serve',remindPay:'Remind Pay',combine:'Combine',recipes:'Recipes',
+caption:'Multi-select → Combine • Recipe = no burn • Serve 30s → 100 coins',menuTitle:'Select Food',uploadText:'Upload Custom Image',
+raw:'Raw',cooking:'Cooking',golden:'Golden & Ready!',sauced:'Sauce Glazed!',burnt:'Overcooked!',perfect:'Perfect!',
+guestSat:'A new guest took a seat!',allSeatsFull:'All seats occupied!',needCookFirst:'Cook first!',noWaitingGuest:'No waiting guests!',
+servedGuest:(n,s)=>`Served ${n}! Eating ${s}s...`,tossedCoins:n=>`${n} tossed 100 coins! +100 🪙`,
+forgotPay:n=>`${n} forgot to pay!`,remindedPay:n=>`Reminded ${n}! +100 🪙`,
+noUnpaid:'No unpaid guests!',customLoaded:'Custom image loaded!',sauceApplied:'Sauce applied!',
+needSelect:'Select at least 2 ingredients then Combine!',combined:n=>`Combined: ${n}!`,recipeMatch:n=>`Recipe: ${n} — no burn!`,recipeNoMatch:'Free combination'}
+};
+const ACCOUNTS_KEY='nhaHangBepVang_accounts_v1';
+const SESSION_KEY='nhaHangBepVang_session_v1';
+const GUEST_KEY='nhaHangBepVang_guest_v3';
+function loadAccounts(){try{const r=localStorage.getItem(ACCOUNTS_KEY);if(r)return JSON.parse(r)}catch(e){}return{}}
+function saveAccounts(acc){try{localStorage.setItem(ACCOUNTS_KEY,JSON.stringify(acc))}catch(e){}}
+function loadGuest(){try{const r=localStorage.getItem(GUEST_KEY);if(r)return JSON.parse(r)}catch(e){}return{}}
+function getSession(){try{return localStorage.getItem(SESSION_KEY)||''}catch(e){return ''}}
+function setSession(u){try{if(u)localStorage.setItem(SESSION_KEY,u);else localStorage.removeItem(SESSION_KEY)}catch(e){}}
+function simpleHash(s){let h=0;for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return 'h'+Math.abs(h)}
+function currentStorageKey(){return currentUser?('nhaHangBepVang_user_'+currentUser):GUEST_KEY}
+function loadSettings(){try{const r=localStorage.getItem(currentStorageKey());if(r)return JSON.parse(r)}catch(e){}return{}}
+function saveSettings(){try{localStorage.setItem(currentStorageKey(),JSON.stringify({lang,isMuted,totalCoins,method,currentFoodId,upgrades}))}catch(e){}}
+function applyLoadedSettings(saved){
+  lang=saved.lang||'vi'; method=saved.method||'fry'; currentFoodId=saved.currentFoodId||'chicken';
+  isMuted=!!saved.isMuted; totalCoins=saved.totalCoins||0; upgrades=Object.assign({}, DEFAULT_UPGRADES, saved.upgrades||{}); autoCook=false; autoServe=false; updateAutoButtons();
+  if(isMuted){iconSoundOn.classList.add('hidden');iconSoundOff.classList.remove('hidden')}else{iconSoundOn.classList.remove('hidden');iconSoundOff.classList.add('hidden')}
+  langToggleBtn.textContent=lang==='vi'?'VI':'EN'; coinCountDisplay.textContent=totalCoins;
+  updateAccountButton();
+}
+let currentUser=getSession(); // username or ''
+let lang='vi',method='fry',currentFoodId='chicken',isCustomImage=false,isMuted=false,totalCoins=0;
+let hasSauce=false,noBurn=false,dishName=null,selectedIds=new Set();
+let autoCook=false, autoServe=false, autoTimer=0;
+const DEFAULT_UPGRADES={cookSpeed:0, coinBonus:0, grabSize:0, autoCook:false, autoServe:false};
+let upgrades=Object.assign({}, DEFAULT_UPGRADES);
+function coinPayout(){return 100 + (upgrades.coinBonus||0)*25}
+function cookSpeedMul(){return 1 + (upgrades.cookSpeed||0)*0.25}
+function grabCount(){return 2 + (upgrades.grabSize||0)}
+
+applyLoadedSettings(loadSettings());
+function updateAccountButton(){
+  const btn=document.getElementById('accountBtn');
+  if(!btn)return;
+  btn.textContent=currentUser?('👤 '+currentUser):'👤 Khách';
+  btn.title=currentUser?('Tài khoản: '+currentUser):'Đăng nhập / Tạo tài khoản';
+}
+function showAuthError(msg){const el=document.getElementById('authError');if(!el)return;if(!msg){el.classList.add('hidden');el.textContent='';return}el.textContent=msg;el.classList.remove('hidden')}
+function openAuthModal(force){
+  const m=document.getElementById('authModal'); if(!m)return;
+  m.classList.remove('hidden'); m.classList.add('flex');
+  document.getElementById('closeAuthModal').classList.toggle('hidden', !!force && !currentUser);
+  showAuthError(''); document.getElementById('authUsername').value=''; document.getElementById('authPassword').value='';
+  setAuthTab('login');
+}
+function closeAuthModal(){const m=document.getElementById('authModal'); if(!m)return; m.classList.add('hidden'); m.classList.remove('flex')}
+function setAuthTab(mode){
+  const login=mode==='login';
+  document.getElementById('tabLogin').className='flex-1 py-2 rounded-xl text-xs font-semibold '+(login?'bg-[#a8431a] text-white':'bg-[#e4d4b8] text-[#4a3828]');
+  document.getElementById('tabRegister').className='flex-1 py-2 rounded-xl text-xs font-semibold '+(!login?'bg-[#a8431a] text-white':'bg-[#e4d4b8] text-[#4a3828]');
+  document.getElementById('authSubmitBtn').textContent=login?(lang==='vi'?'Đăng nhập':'Login'):(lang==='vi'?'Tạo tài khoản':'Create account');
+  document.getElementById('authTitle').textContent=login?(lang==='vi'?'Đăng nhập':'Login'):(lang==='vi'?'Tạo tài khoản':'Create account');
+  window.__authMode=login?'login':'register';
+}
+function doAuthSubmit(){
+  const u=(document.getElementById('authUsername').value||'').trim().toLowerCase();
+  const p=document.getElementById('authPassword').value||'';
+  if(!/^[a-z0-9_]{3,20}$/.test(u)){showAuthError(lang==='vi'?'Tên 3-20 ký tự (a-z, 0-9, _ )':'Username 3-20 chars (a-z,0-9,_)');return}
+  if(p.length<4){showAuthError(lang==='vi'?'Mật khẩu tối thiểu 4 ký tự':'Password min 4 chars');return}
+  const accounts=loadAccounts();
+  const mode=window.__authMode||'login';
+  if(mode==='register'){
+    if(accounts[u]){showAuthError(lang==='vi'?'Tên đã tồn tại':'Username already exists');return}
+    accounts[u]={pass:simpleHash(p),created:Date.now()};
+    saveAccounts(accounts);
+    // seed new user settings from current guest or defaults
+    currentUser=u; setSession(u);
+    const seed=loadGuest();
+    lang=seed.lang||lang; isMuted=!!seed.isMuted; method=seed.method||method; currentFoodId=seed.currentFoodId||currentFoodId; totalCoins=0;
+    saveSettings(); applyLoadedSettings(loadSettings());
+    closeAuthModal(); showToast(lang==='vi'?('Đã tạo tài khoản: '+u):('Account created: '+u));
+  } else {
+    if(!accounts[u]||accounts[u].pass!==simpleHash(p)){showAuthError(lang==='vi'?'Sai tên hoặc mật khẩu':'Wrong username or password');return}
+    currentUser=u; setSession(u);
+    applyLoadedSettings(loadSettings());
+    // refresh method buttons state
+    methodButtons.forEach(b=>{const m=b.getAttribute('data-method');b.classList.toggle('active',m===method);b.classList.toggle('inactive',m!==method)});
+    if(typeof selectFoodPreset==='function') selectFoodPreset(currentFoodId);
+    closeAuthModal(); showToast(lang==='vi'?('Xin chào, '+u+'!'):('Welcome, '+u+'!'));
+  }
+  updateAccountButton();
+}
+function doGuestPlay(){
+  currentUser=''; setSession('');
+  applyLoadedSettings(loadGuest());
+  methodButtons.forEach(b=>{const m=b.getAttribute('data-method');b.classList.toggle('active',m===method);b.classList.toggle('inactive',m!==method)});
+  closeAuthModal(); updateAccountButton();
+  showToast(lang==='vi'?'Chơi với tư cách khách':'Playing as guest');
+}
+function doLogout(){
+  // save current user data first
+  saveSettings();
+  currentUser=''; setSession('');
+  applyLoadedSettings(loadGuest());
+  methodButtons.forEach(b=>{const m=b.getAttribute('data-method');b.classList.toggle('active',m===method);b.classList.toggle('inactive',m!==method)});
+  document.getElementById('accountPanel').classList.add('hidden');
+  document.getElementById('accountPanel').classList.remove('flex');
+  updateAccountButton();
+  openAuthModal(false);
+  showToast(lang==='vi'?'Đã đăng xuất':'Logged out');
+}
+function openAccountPanel(){
+  if(!currentUser){openAuthModal(false);return}
+  document.getElementById('accountNameDisplay').textContent=currentUser;
+  document.getElementById('accountCoinsDisplay').textContent=totalCoins;
+  const p=document.getElementById('accountPanel'); p.classList.remove('hidden'); p.classList.add('flex');
+}
+
+const rawCanvas=document.createElement('canvas'),rawCtx=rawCanvas.getContext('2d');
+const friedCanvas=document.createElement('canvas'),friedCtx=friedCanvas.getContext('2d');
+const batterMaskCanvas=document.createElement('canvas'),batterMaskCtx=batterMaskCanvas.getContext('2d');
+const ITEM_SIZE=240;
+rawCanvas.width=friedCanvas.width=batterMaskCanvas.width=ITEM_SIZE;
+rawCanvas.height=friedCanvas.height=batterMaskCanvas.height=ITEM_SIZE;
+const item={x:0,y:0,targetY:0,isDragging:false,dragOffsetX:0,dragOffsetY:0,inPan:false,cookProgress:0,lastRenderedCook:-1,lastRenderedMethod:'',lastHasSauce:false,wobblePhase:0,dragStartTime:0,dragMoved:false};
+const pan={cx:0,cy:0,rx:150,ry:72,height:54},bowl={cx:0,cy:0,rx:44,ry:22,height:24,bounce:0};
+const seats=[
+{id:0,name:'Khách 1',enName:'Guest 1',avatar:'🧑‍🦱',shirt:'#4f7cac',state:'waiting',wantedFood:'chicken',eatTimer:0,maxEatTime:30,exitTimer:0},
+{id:1,name:'Khách 2',enName:'Guest 2',avatar:'👩‍🦰',shirt:'#b85d79',state:'waiting',wantedFood:'noodles',eatTimer:0,maxEatTime:30,exitTimer:0},
+{id:2,name:'Khách 3',enName:'Guest 3',avatar:'🧔',shirt:'#5c8a58',state:'empty',wantedFood:'mushroom',eatTimer:0,maxEatTime:30,exitTimer:0},
+{id:3,name:'Khách 4',enName:'Guest 4',avatar:'👵',shirt:'#9c6fb8',state:'empty',wantedFood:'enoki',eatTimer:0,maxEatTime:30,exitTimer:0}
+];
+let oilDroplets=[],oilBubbles=[],oilRipples=[],flyingCoins=[];
+let audioCtx=null,sizzleGain=null,crackleGain=null,audioInitialized=false;
+
+function initAudio(){if(audioInitialized){if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return}
+try{const AC=window.AudioContext||window.webkitAudioContext;audioCtx=new AC();
+const bs=audioCtx.sampleRate*2,nb=audioCtx.createBuffer(1,bs,audioCtx.sampleRate),o=nb.getChannelData(0);
+let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+for(let i=0;i<bs;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;o[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.08;b6=w*.115926}
+const ss=audioCtx.createBufferSource();ss.buffer=nb;ss.loop=true;
+const f=audioCtx.createBiquadFilter();f.type='bandpass';f.frequency.value=3200;f.Q.value=.95;
+sizzleGain=audioCtx.createGain();sizzleGain.gain.value=0;ss.connect(f);f.connect(sizzleGain);sizzleGain.connect(audioCtx.destination);ss.start();
+const cb=audioCtx.createBuffer(1,bs,audioCtx.sampleRate),co=cb.getChannelData(0);
+for(let i=0;i<bs;i++)co[i]=Math.random()<.004?(Math.random()*2-1)*.9:0;
+const cf=audioCtx.createBiquadFilter();cf.type='bandpass';cf.frequency.value=1800;cf.Q.value=1.4;
+const cs=audioCtx.createBufferSource();cs.buffer=cb;cs.loop=true;
+crackleGain=audioCtx.createGain();crackleGain.gain.value=0;cs.connect(cf);cf.connect(crackleGain);crackleGain.connect(audioCtx.destination);cs.start();
+audioInitialized=true}catch(e){}}
+function updateAudioSizzle(a){if(!audioInitialized||!audioCtx||!sizzleGain)return;const n=audioCtx.currentTime;
+if(isMuted||!a){sizzleGain.gain.setTargetAtTime(0,n,.08);crackleGain.gain.setTargetAtTime(0,n,.08)}
+else{const ms=method==='fry'?1:method==='panfry'?.65:method==='sauce'?.4:.28,mf=Math.max(.35,1.1-item.cookProgress*.45);
+sizzleGain.gain.setTargetAtTime(.3*ms*mf,n,.06);crackleGain.gain.setTargetAtTime(.42*ms*mf,n,.06)}}
+function triggerSplashSound(){if(!audioInitialized||!audioCtx||isMuted)return;try{const n=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';
+const bf=method==='fry'?195:method==='panfry'?160:method==='sauce'?140:125;o.frequency.setValueAtTime(bf,n);o.frequency.exponentialRampToValueAtTime(60,n+.14);
+g.gain.setValueAtTime(method==='soak'?.09:.18,n);g.gain.exponentialRampToValueAtTime(.001,n+.15);o.connect(g);g.connect(audioCtx.destination);o.start(n);o.stop(n+.16)}catch(e){}}
+function playCoinChime(){if(!audioInitialized||!audioCtx||isMuted)return;try{const n=audioCtx.currentTime;[987.77,1318.51].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(f,n+i*.065);g.gain.setValueAtTime(.14,n+i*.065);g.gain.exponentialRampToValueAtTime(.001,n+i*.065+.22);o.connect(g);g.connect(audioCtx.destination);o.start(n+i*.065);o.stop(n+i*.065+.23)})}catch(e){}}
+function playRemindBell(){if(!audioInitialized||!audioCtx||isMuted)return;try{const n=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(520,n);o.frequency.setValueAtTime(680,n+.09);g.gain.setValueAtTime(.16,n);g.gain.exponentialRampToValueAtTime(.001,n+.25);o.connect(g);g.connect(audioCtx.destination);o.start(n);o.stop(n+.26)}catch(e){}}
+let toastTimeout;function showToast(m){toastEl.textContent=m;toastEl.classList.remove('hidden');toastEl.classList.remove('toast-anim');void toastEl.offsetWidth;toastEl.classList.add('toast-anim');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>toastEl.classList.add('hidden'),2500)}
+
+function drawFoodShape(tc,fid,size){tc.clearRect(0,0,size,size);const cx=size/2,cy=size/2,s=size/240;tc.save();tc.translate(cx,cy);tc.scale(s,s);
+if(fid==='chicken'){const g=tc.createRadialGradient(-15,-15,10,0,0,82);g.addColorStop(0,'#eba099');g.addColorStop(.55,'#d97a73');g.addColorStop(1,'#b85751');tc.fillStyle=g;tc.beginPath();tc.moveTo(-58,-12);tc.bezierCurveTo(-68,-42,-32,-72,8,-68);tc.bezierCurveTo(48,-64,74,-34,68,6);tc.bezierCurveTo(64,42,34,68,-4,66);tc.bezierCurveTo(-44,64,-66,26,-58,-12);tc.closePath();tc.fill();
+const sg=tc.createLinearGradient(-10,-72,65,10);sg.addColorStop(0,'#f7e5d2');sg.addColorStop(.6,'#edd0b4');sg.addColorStop(1,'#dfb995');tc.fillStyle=sg;tc.beginPath();tc.moveTo(-12,-66);tc.bezierCurveTo(18,-76,66,-54,72,-14);tc.bezierCurveTo(75,8,56,24,44,14);tc.bezierCurveTo(36,-6,16,-34,-12,-46);tc.closePath();tc.fill()}
+else if(fid==='greens'){[{x:-34,y:6,rx:24,ry:48,rot:-.35,c:'#4b9b42'},{x:34,y:6,rx:24,ry:48,rot:.35,c:'#45913c'},{x:-15,y:-6,rx:25,ry:54,rot:-.14,c:'#5cb84d'},{x:15,y:-6,rx:25,ry:54,rot:.14,c:'#54ab46'},{x:0,y:-12,rx:26,ry:56,rot:0,c:'#69c957'}].forEach(l=>{tc.save();tc.translate(l.x,l.y);tc.rotate(l.rot);tc.fillStyle=l.c;tc.beginPath();tc.ellipse(0,0,l.rx,l.ry,0,0,Math.PI*2);tc.fill();tc.fillStyle='#e9f2dc';tc.beginPath();tc.ellipse(0,l.ry*.58,l.rx*.52,l.ry*.35,0,0,Math.PI*2);tc.fill();tc.restore()})}
+else if(fid==='carrot'){tc.save();tc.rotate(-.45);tc.strokeStyle='#3e9c35';tc.lineWidth=6;tc.lineCap='round';tc.beginPath();tc.moveTo(-42,-8);tc.lineTo(-68,-24);tc.moveTo(-42,0);tc.lineTo(-74,0);tc.moveTo(-42,8);tc.lineTo(-66,22);tc.stroke();const cg=tc.createLinearGradient(-40,-24,65,24);cg.addColorStop(0,'#ff8c24');cg.addColorStop(.6,'#f26c13');cg.addColorStop(1,'#d65106');tc.fillStyle=cg;tc.beginPath();tc.moveTo(-42,-24);tc.quadraticCurveTo(22,-20,68,0);tc.quadraticCurveTo(22,20,-42,24);tc.closePath();tc.fill();tc.restore()}
+else if(fid==='tomato'){const tg=tc.createRadialGradient(-18,-16,10,0,4,72);tg.addColorStop(0,'#ff6b57');tg.addColorStop(.6,'#e63928');tg.addColorStop(1,'#ab1d11');tc.fillStyle=tg;tc.beginPath();tc.ellipse(0,6,64,56,0,0,Math.PI*2);tc.fill();tc.fillStyle='#3b8c2c';tc.beginPath();for(let i=0;i<10;i++){const rad=i%2===0?22:8,ang=(i*Math.PI)/5-Math.PI/2,px=Math.cos(ang)*rad,py=-44+Math.sin(ang)*rad*.65;if(i===0)tc.moveTo(px,py);else tc.lineTo(px,py)}tc.closePath();tc.fill()}
+else if(fid==='shrimp'){tc.save();tc.rotate(-.2);tc.fillStyle='#e06358';tc.beginPath();tc.moveTo(42,34);tc.lineTo(76,20);tc.lineTo(66,44);tc.lineTo(78,60);tc.lineTo(38,46);tc.closePath();tc.fill();[{x:-38,y:-30,r:27,c:'#e8b5b0'},{x:-16,y:-34,r:26,c:'#edd0cc'},{x:6,y:-26,r:24,c:'#e8b5b0'},{x:24,y:-10,r:21,c:'#edd0cc'},{x:36,y:12,r:18,c:'#e8b5b0'},{x:44,y:30,r:14,c:'#e59a92'}].forEach(sg=>{tc.fillStyle=sg.c;tc.beginPath();tc.arc(sg.x,sg.y,sg.r,0,Math.PI*2);tc.fill()});tc.restore()}
+else if(fid==='potato'){const pg=tc.createRadialGradient(-16,-14,8,0,0,74);pg.addColorStop(0,'#dfb06b');pg.addColorStop(.65,'#c48d45');pg.addColorStop(1,'#9c6a2b');tc.fillStyle=pg;tc.beginPath();tc.ellipse(0,2,66,48,-.18,0,Math.PI*2);tc.fill()}
+else if(fid==='tofu'){tc.fillStyle='#f9f7f2';tc.beginPath();tc.roundRect(-52,-46,104,92,16);tc.fill();tc.strokeStyle='#dcd5c5';tc.lineWidth=3;tc.stroke()}
+else if(fid==='fish'){const fg=tc.createLinearGradient(-65,0,65,0);fg.addColorStop(0,'#7899b5');fg.addColorStop(.55,'#9cb9d1');fg.addColorStop(1,'#e8998d');tc.fillStyle=fg;tc.beginPath();tc.moveTo(-48,0);tc.quadraticCurveTo(0,-48,56,-10);tc.lineTo(78,-28);tc.lineTo(68,0);tc.lineTo(78,28);tc.lineTo(56,10);tc.quadraticCurveTo(0,48,-48,0);tc.closePath();tc.fill();tc.fillStyle='#1f2428';tc.beginPath();tc.arc(-28,-6,5,0,Math.PI*2);tc.fill()}
+else if(fid==='mushroom'){tc.fillStyle='#8b5a2b';tc.beginPath();tc.ellipse(0,8,18,28,0,0,Math.PI*2);tc.fill();const cap=tc.createRadialGradient(-10,-30,5,0,-10,50);cap.addColorStop(0,'#e8a060');cap.addColorStop(.6,'#c47830');cap.addColorStop(1,'#8b4a18');tc.fillStyle=cap;tc.beginPath();tc.ellipse(0,-22,55,38,0,Math.PI,0,true);tc.fill();tc.beginPath();tc.ellipse(0,-22,55,18,0,0,Math.PI*2);tc.fill()}
+else if(fid==='enoki'){for(let i=0;i<9;i++){const ox=(i-4)*10+(i%2)*3,h=55+(i%3)*12;tc.strokeStyle='#f5e8c8';tc.lineWidth=5;tc.lineCap='round';tc.beginPath();tc.moveTo(ox,40);tc.quadraticCurveTo(ox+(i%2?4:-4),10,ox,-h+40);tc.stroke();tc.fillStyle='#fff8e0';tc.beginPath();tc.arc(ox,-h+40,7,0,Math.PI*2);tc.fill()}}
+else if(fid==='noodles'){tc.fillStyle='#e8c878';for(let i=0;i<8;i++){const ang=(i/8)*Math.PI*2;tc.beginPath();tc.ellipse(Math.cos(ang)*20,Math.sin(ang)*12,48,14,ang*.3,0,Math.PI*2);tc.fill()}tc.strokeStyle='#c9a040';tc.lineWidth=3;for(let i=0;i<6;i++){tc.beginPath();tc.moveTo(-40+i*8,-20);tc.bezierCurveTo(-20,10+i*3,20,-5-i*2,45-i*5,15);tc.stroke()}tc.fillStyle='rgba(180,100,40,.25)';tc.beginPath();tc.ellipse(0,25,50,18,0,0,Math.PI*2);tc.fill()}
+else if(fid==='beef'){tc.fillStyle='#8b2e2e';tc.beginPath();tc.ellipse(0,0,55,35,0,0,Math.PI*2);tc.fill();tc.fillStyle='#c45c5c';tc.beginPath();tc.ellipse(-10,-5,20,12,0,0,Math.PI*2);tc.fill()}
+else if(fid==='egg'){tc.fillStyle='#f5f0e0';tc.beginPath();tc.ellipse(0,5,40,48,0,0,Math.PI*2);tc.fill();tc.fillStyle='#f0c040';tc.beginPath();tc.arc(0,5,18,0,Math.PI*2);tc.fill()}
+else if(fid==='corn'){tc.fillStyle='#f0d040';tc.beginPath();tc.ellipse(0,0,28,60,0,0,Math.PI*2);tc.fill();tc.fillStyle='#6aaa3a';tc.beginPath();tc.moveTo(-20,-50);tc.lineTo(0,-70);tc.lineTo(20,-50);tc.closePath();tc.fill()}
+else if(fid==='broccoli'){tc.fillStyle='#4a9c3a';[{x:0,y:-20,r:28},{x:-22,y:-5,r:20},{x:22,y:-5,r:20},{x:0,y:5,r:18}].forEach(p=>{tc.beginPath();tc.arc(p.x,p.y,p.r,0,Math.PI*2);tc.fill()});tc.fillStyle='#6b8f3a';tc.fillRect(-8,10,16,40)}
+else if(fid==='onion'){const og=tc.createRadialGradient(-10,-10,5,0,0,50);og.addColorStop(0,'#f0d0a0');og.addColorStop(1,'#c09050');tc.fillStyle=og;tc.beginPath();tc.ellipse(0,5,45,50,0,0,Math.PI*2);tc.fill();tc.strokeStyle='#a07030';tc.lineWidth=2;tc.beginPath();tc.ellipse(0,5,45,50,0,0,Math.PI*2);tc.stroke()}
+else if(fid==='bacon'){tc.fillStyle='#e07070';tc.beginPath();tc.roundRect(-50,-18,100,36,8);tc.fill();tc.fillStyle='#f5d0d0';tc.fillRect(-45,-8,90,8);tc.fillStyle='#c04040';tc.fillRect(-45,4,90,6)}
+else if(fid==='rice'){tc.fillStyle='#f5f0e8';for(let i=0;i<12;i++){const a=(i/12)*Math.PI*2;tc.beginPath();tc.ellipse(Math.cos(a)*25,Math.sin(a)*18+5,18,10,a,0,Math.PI*2);tc.fill()}}
+else if(fid==='combo'){tc.fillStyle='#d4a060';tc.beginPath();tc.ellipse(0,10,60,40,0,0,Math.PI*2);tc.fill();tc.fillStyle='#c47830';tc.beginPath();tc.ellipse(-15,-5,25,18,-.3,0,Math.PI*2);tc.fill();tc.fillStyle='#e8b850';tc.beginPath();tc.ellipse(20,0,22,16,.2,0,Math.PI*2);tc.fill();tc.fillStyle='#6aaa4a';tc.beginPath();tc.ellipse(0,-20,18,12,0,0,Math.PI*2);tc.fill()}
+tc.restore()}
+
+function findRecipe(ids){const sorted=[...ids].sort().join(',');return RECIPES.find(r=>[...r.ingredients].sort().join(',')===sorted)||null}
+function selectFoodPreset(fid){currentFoodId=fid;isCustomImage=false;dishName=null;noBurn=false;hasSauce=false;drawFoodShape(rawCtx,fid,ITEM_SIZE);generateBatterTexture();resetCookingState(false);renderFoodSelectorUI();saveSettings()}
+function loadUserImage(img){isCustomImage=true;dishName=null;noBurn=false;hasSauce=false;rawCtx.clearRect(0,0,ITEM_SIZE,ITEM_SIZE);const md=ITEM_SIZE*.68;let w=img.width,h=img.height;if(w>h){h=(h/w)*md;w=md}else{w=(w/h)*md;h=md}rawCtx.drawImage(img,(ITEM_SIZE-w)/2,(ITEM_SIZE-h)/2,w,h);generateBatterTexture();resetCookingState(false);renderFoodSelectorUI();showToast(I18N[lang].customLoaded)}
+function toggleSelect(fid){if(selectedIds.has(fid))selectedIds.delete(fid);else selectedIds.add(fid);updateSelectedUI();renderFoodSelectorUI()}
+function updateSelectedUI(){if(selectedIds.size===0)selectedInfo.classList.add('hidden');else{selectedInfo.classList.remove('hidden');selectedListText.textContent=[...selectedIds].map(id=>{const f=FOODS.find(x=>x.id===id);return f?(lang==='vi'?f.vi:f.en):id}).join(' + ')}}
+function doCombine(){if(selectedIds.size<2){showToast(I18N[lang].needSelect);return}
+const recipe=findRecipe(selectedIds),ids=[...selectedIds];rawCtx.clearRect(0,0,ITEM_SIZE,ITEM_SIZE);
+ids.forEach((id,i)=>{const t=document.createElement('canvas');t.width=ITEM_SIZE;t.height=ITEM_SIZE;drawFoodShape(t.getContext('2d'),id,ITEM_SIZE);const sc=.55+.15/ids.length,ox=(i-(ids.length-1)/2)*35,oy=i%2===0?-8:8;rawCtx.save();rawCtx.globalAlpha=.92;rawCtx.drawImage(t,ITEM_SIZE*.2+ox,ITEM_SIZE*.2+oy,ITEM_SIZE*sc,ITEM_SIZE*sc);rawCtx.restore()});
+generateBatterTexture();currentFoodId='combo';isCustomImage=false;hasSauce=recipe?recipe.sauce:false;noBurn=recipe?recipe.noBurn:false;
+dishName=recipe?(lang==='vi'?recipe.vi:recipe.en):(lang==='vi'?'Món kết hợp':'Combo Dish');
+resetCookingState(false);selectedIds.clear();updateSelectedUI();renderFoodSelectorUI();
+if(recipe)showToast(I18N[lang].recipeMatch(dishName));else showToast(I18N[lang].combined(dishName)+' — '+I18N[lang].recipeNoMatch);saveSettings()}
+
+function renderFoodSelectorUI(){foodSelectorBar.innerHTML='';modalFoodGrid.innerHTML='';
+FOODS.forEach(f=>{const isActive=!isCustomImage&&f.id===currentFoodId&&currentFoodId!=='combo',isSel=selectedIds.has(f.id);
+const pill=document.createElement('button');pill.className=`food-pill ${isActive?'active':''} ${isSel?'selected':''} px-2 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0`;
+const mini=document.createElement('canvas');mini.width=48;mini.height=48;mini.className='w-4 h-4 rounded-full bg-white/70';drawFoodShape(mini.getContext('2d'),f.id,48);
+const span=document.createElement('span');span.textContent=lang==='vi'?f.vi:f.en;pill.appendChild(mini);pill.appendChild(span);
+let t0=0;pill.addEventListener('click',()=>{initAudio();const now=performance.now();if(now-t0<320){selectFoodPreset(f.id);selectedIds.clear();updateSelectedUI()}else toggleSelect(f.id);t0=now});
+foodSelectorBar.appendChild(pill);
+const card=document.createElement('button');card.className='flex items-center gap-2 p-2.5 rounded-xl bg-[#f5ebe0] hover:bg-[#ebe0d0] border border-[#dfc9a4] text-left transition';
+const mc=document.createElement('canvas');mc.width=64;mc.height=64;mc.className='w-9 h-9 shrink-0';drawFoodShape(mc.getContext('2d'),f.id,64);
+const txt=document.createElement('span');txt.className='text-xs font-semibold text-[#2c2118]';txt.textContent=lang==='vi'?f.vi:f.en;card.appendChild(mc);card.appendChild(txt);
+card.addEventListener('click',()=>{initAudio();selectFoodPreset(f.id);selectedIds.clear();updateSelectedUI();presetModal.classList.add('hidden');presetModal.classList.remove('flex')});
+modalFoodGrid.appendChild(card)})}
+function renderRecipeList(){recipeList.innerHTML='';RECIPES.forEach(r=>{const card=document.createElement('button');card.className='recipe-card';
+const names=r.ingredients.map(id=>{const f=FOODS.find(x=>x.id===id);return f?`${f.emoji} ${lang==='vi'?f.vi:f.en}`:id}).join(' + ');
+card.innerHTML=`<div class="font-semibold text-sm text-[#2c2118]">${lang==='vi'?r.vi:r.en}</div><div class="text-[11px] text-[#6d5c48] mt-0.5">${names}</div><div class="text-[10px] text-[#2d6a4f] mt-1">${r.noBurn?'✅ Không cháy':''} ${r.sauce?'• Có sốt':''}</div>`;
+card.addEventListener('click',()=>{selectedIds=new Set(r.ingredients);updateSelectedUI();renderFoodSelectorUI();recipeModal.classList.add('hidden');recipeModal.classList.remove('flex');showToast(lang==='vi'?`Đã chọn: ${r.vi}`:`Selected: ${r.en}`)});
+recipeList.appendChild(card)})}
+
+function generateBatterTexture(){batterMaskCtx.clearRect(0,0,ITEM_SIZE,ITEM_SIZE);const img=rawCtx.getImageData(0,0,ITEM_SIZE,ITEM_SIZE),d=img.data,ep=[],ip=[];
+for(let y=4;y<ITEM_SIZE-4;y+=3)for(let x=4;x<ITEM_SIZE-4;x+=3){const idx=(y*ITEM_SIZE+x)*4;if(d[idx+3]>60){const aL=d[(y*ITEM_SIZE+(x-4))*4+3],aR=d[(y*ITEM_SIZE+(x+4))*4+3],aU=d[((y-4)*ITEM_SIZE+x)*4+3],aD=d[((y+4)*ITEM_SIZE+x)*4+3];if(aL<50||aR<50||aU<50||aD<50)ep.push({x,y});else if(Math.random()<.35)ip.push({x,y})}}
+ep.forEach(pt=>{const c=2+Math.floor(Math.random()*2);for(let i=0;i<c;i++){const ox=pt.x+(Math.random()-.5)*12,oy=pt.y+(Math.random()-.5)*12,rad=3.2+Math.random()*5.5;batterMaskCtx.fillStyle=`rgba(255,${135+Math.floor(Math.random()*120)},40,.85)`;batterMaskCtx.beginPath();batterMaskCtx.arc(ox,oy,rad,0,Math.PI*2);batterMaskCtx.fill()}});
+ip.forEach(pt=>{const rad=2.5+Math.random()*5;batterMaskCtx.fillStyle=`rgba(210,${130+Math.floor(Math.random()*125)},20,.65)`;batterMaskCtx.beginPath();batterMaskCtx.arc(pt.x,pt.y,rad,0,Math.PI*2);batterMaskCtx.fill()})}
+
+function updateFriedTexture(){const p=item.cookProgress;if(Math.abs(p-item.lastRenderedCook)<.008&&method===item.lastRenderedMethod&&hasSauce===item.lastHasSauce)return;
+item.lastRenderedCook=p;item.lastRenderedMethod=method;item.lastHasSauce=hasSauce;friedCtx.clearRect(0,0,ITEM_SIZE,ITEM_SIZE);friedCtx.drawImage(rawCanvas,0,0);
+if(p>.01){const img=friedCtx.getImageData(0,0,ITEM_SIZE,ITEM_SIZE),mask=batterMaskCtx.getImageData(0,0,ITEM_SIZE,ITEM_SIZE).data,d=img.data,cookNorm=Math.min(1,p),overNorm=(!noBurn&&p>1)?Math.min(1,(p-1)/.6):0;
+let tR,tG,tB,bs;if(method==='fry'){tR=204;tG=132;tB=46;bs=.52}else if(method==='panfry'){tR=186;tG=112;tB=38;bs=.44}else if(method==='sauce'){tR=160;tG=70;tB=28;bs=.58}else{tR=148;tG=96;tB=54;bs=.36}
+for(let i=0;i<d.length;i+=4){if(d[i+3]===0)continue;const mR=mask[i],mG=mask[i+1],bump=(mR/255)*(method==='fry'?.85:method==='sauce'?.7:.55),blend=Math.min(.88,cookNorm*(bs+bump*.48)),grain=((mG-128)/128)*(method==='fry'?28:method==='sauce'?20:16)*cookNorm;
+let r=d[i]*(1-blend)+(tR+grain)*blend,g=d[i+1]*(1-blend)+(tG+grain*.75)*blend,b=d[i+2]*(1-blend)+(tB+grain*.4)*blend;
+if(overNorm>0){const burn=overNorm*(method==='soak'?.35:method==='sauce'?.5:.78);r=r*(1-burn)+36*burn;g=g*(1-burn)+22*burn;b=b*(1-burn)+15*burn}
+if(hasSauce&&cookNorm>.2){const sb=.22*cookNorm;r=r*(1-sb)+120*sb;g=g*(1-sb)+45*sb;b=b*(1-sb)+18*sb}
+d[i]=Math.max(0,Math.min(255,r));d[i+1]=Math.max(0,Math.min(255,g));d[i+2]=Math.max(0,Math.min(255,b))}
+friedCtx.putImageData(img,0,0);if((method==='sauce'||hasSauce)&&cookNorm>.3){friedCtx.save();friedCtx.globalCompositeOperation='source-atop';const gloss=friedCtx.createLinearGradient(0,40,0,180);gloss.addColorStop(0,'rgba(255,200,120,.18)');gloss.addColorStop(.4,'rgba(180,80,20,.12)');gloss.addColorStop(1,'rgba(80,30,10,.08)');friedCtx.fillStyle=gloss;friedCtx.fillRect(0,0,ITEM_SIZE,ITEM_SIZE);friedCtx.restore()}}}
+
+function resizeCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2),rect=container.getBoundingClientRect();canvas.width=rect.width*dpr;canvas.height=rect.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);const w=rect.width,h=rect.height;
+pan.cx=w*.46;pan.cy=Math.max(h*.68,250);pan.rx=Math.min(w*.33,155);pan.ry=pan.rx*.48;pan.height=pan.rx*.34;
+bowl.cx=Math.min(w*.85,pan.cx+pan.rx+Math.min(w*.14,72));bowl.cy=pan.cy+pan.height*.45;bowl.rx=Math.min(w*.105,44);bowl.ry=bowl.rx*.48;bowl.height=bowl.rx*.52;
+if(!item.isDragging){item.x=pan.cx;if(item.inPan){item.y=pan.cy-2;item.targetY=pan.cy-2}else{item.y=Math.max(pan.cy-pan.ry-72,h*.42);item.targetY=item.y}}}
+function getSeatRect(i){const w=canvas.clientWidth,mx=Math.min(w*.04,18),sw=(w-mx*2)/4;return{cx:mx+sw*(i+.5),cy:52,w:sw,h:88}}
+function addGuestToSeat(){const e=seats.find(s=>s.state==='empty');if(!e){showToast(I18N[lang].allSeatsFull);return}e.state='waiting';e.wantedFood=FOODS[Math.floor(Math.random()*FOODS.length)].id;e.eatTimer=0;e.exitTimer=0;playRemindBell();showToast(I18N[lang].guestSat)}
+function serveWaitingGuest(t=null){if(item.cookProgress<.25){showToast(I18N[lang].needCookFirst);return}const g=t||seats.find(s=>s.state==='waiting');if(!g||g.state!=='waiting'){showToast(I18N[lang].noWaitingGuest);return}g.state='eating';g.eatTimer=30;g.maxEatTime=30;resetCookingState(false);playCoinChime();showToast(I18N[lang].servedGuest(lang==='vi'?g.name:g.enName,30))}
+function launchCoinsToBowl(fx,fy,c=7){const pay=coinPayout();totalCoins+=pay;coinCountDisplay.textContent=totalCoins;bowl.bounce=1;playCoinChime();saveSettings();for(let i=0;i<c;i++)flyingCoins.push({startX:fx+(Math.random()-.5)*20,startY:fy,endX:bowl.cx+(Math.random()-.5)*(bowl.rx*.7),endY:bowl.cy-4,arcHeight:55+Math.random()*45,t:0,duration:.55+i*.055})}
+function remindUnpaidGuests(sp=null){const t=sp?(sp.state==='unpaid'?[sp]:[]):seats.filter(s=>s.state==='unpaid');if(!t.length){showToast(I18N[lang].noUnpaid);return}playRemindBell();t.forEach(g=>{const r=getSeatRect(g.id);g.state='done';g.exitTimer=1.4;launchCoinsToBowl(r.cx,r.cy+14,7);showToast(I18N[lang].remindedPay(lang==='vi'?g.name:g.enName))});updateUnpaidBadge()}
+function updateUnpaidBadge(){const n=seats.filter(s=>s.state==='unpaid').length;if(n>0){unpaidBadgeCount.textContent=n;unpaidBadgeCount.classList.remove('hidden');btnRemindPay.classList.add('urgent-pulse')}else{unpaidBadgeCount.classList.add('hidden');btnRemindPay.classList.remove('urgent-pulse')}}
+function spawnSplashBurst(x,y,c=16){const sc=method==='fry'?1:method==='panfry'?.6:method==='sauce'?.45:.3;for(let i=0;i<Math.max(4,Math.round(c*sc));i++){const a=-Math.PI*(.15+Math.random()*.7),sp=(2.2+Math.random()*5)*(.6+.4*sc);oilDroplets.push({x:x+(Math.random()-.5)*60,y:y+(Math.random()-.5)*16,vx:Math.cos(a)*sp*(Math.random()<.5?1:-1)*.6,vy:-Math.abs(Math.sin(a)*sp)-1.2,r:2+Math.random()*2.8,alpha:.92,color:method==='soak'?'rgba(195,165,95,.9)':method==='sauce'?'rgba(180,70,25,.9)':'rgba(245,185,42,.95)'})}oilRipples.push({x,y,rx:22,ry:11,alpha:.72})}
+function emitContinuousParticles(){const dc=method==='fry'?.45:method==='panfry'?.18:method==='sauce'?.12:.04,bc=method==='fry'?.78:method==='panfry'?.45:method==='sauce'?.35:.25;
+if(Math.random()<dc)oilDroplets.push({x:item.x+(Math.random()-.5)*85,y:item.y+(Math.random()-.5)*26,vx:(Math.random()-.5)*.7,vy:-(2+Math.random()*2.6),r:1.9+Math.random()*2.4,alpha:.9,color:method==='soak'?'rgba(215,195,120,.85)':method==='sauce'?'rgba(190,80,30,.88)':'rgba(245,185,42,.92)'});
+if(Math.random()<bc){const a=Math.random()*Math.PI*2,d=10+Math.random()*46;oilBubbles.push({x:item.x+Math.cos(a)*d,y:item.y+Math.sin(a)*d*.6,r:1.4,maxR:method==='soak'?3.2:method==='sauce'?4:4.5+Math.random()*4.5,alpha:method==='soak'?.6:.88})}
+if(Math.random()<(method==='fry'?.06:.03))oilRipples.push({x:item.x,y:item.y+5,rx:28,ry:14,alpha:.42})}
+
+function update(dt){item.wobblePhase+=dt*4.5;if(bowl.bounce>0)bowl.bounce=Math.max(0,bowl.bounce-dt*3.5);
+const dx=(item.x-pan.cx)/(pan.rx*.88),dy=(item.y-pan.cy)/(pan.ry*.98),dn=Math.sqrt(dx*dx+dy*dy),was=item.inPan;
+if(item.isDragging)item.inPan=dn<.98;else{item.y+=(item.targetY-item.y)*Math.min(1,dt*12);item.x+=(pan.cx-item.x)*Math.min(1,dt*10);item.inPan=dn<.98&&Math.abs(item.y-pan.cy)<pan.ry*.95}
+if(item.inPan&&!was){spawnSplashBurst(item.x,item.y,18);triggerSplashSound()}
+if(item.inPan){const cs=(method==='fry'?.15:method==='panfry'?.105:method==='sauce'?.09:.075)*cookSpeedMul();item.cookProgress=Math.min(noBurn?1.05:1.6,item.cookProgress+dt*cs);if(method==='sauce'&&item.cookProgress>.3)hasSauce=true;emitContinuousParticles();updateAudioSizzle(true)}else updateAudioSizzle(false);
+let br=false;seats.forEach(g=>{if(g.state==='eating'){g.eatTimer-=dt;if(g.eatTimer<=0){g.eatTimer=0;const r=getSeatRect(g.id),gn=lang==='vi'?g.name:g.enName;if(Math.random()<.35){g.state='unpaid';br=true;playRemindBell();showToast(I18N[lang].forgotPay(gn))}else{g.state='done';g.exitTimer=1.4;launchCoinsToBowl(r.cx,r.cy+14,7);showToast(I18N[lang].tossedCoins(gn))}}}else if(g.state==='done'){g.exitTimer-=dt;if(g.exitTimer<=0)g.state='empty'}});if(br)updateUnpaidBadge();
+autoTimer+=dt; if(autoTimer>0.8){autoTimer=0; runAutoCookStep(); runAutoServeStep();}
+for(let i=flyingCoins.length-1;i>=0;i--){const c=flyingCoins[i];c.t+=dt/c.duration;if(c.t>=1)flyingCoins.splice(i,1)}
+for(let i=oilDroplets.length-1;i>=0;i--){const d=oilDroplets[i];d.x+=d.vx;d.y+=d.vy;d.vy+=.04;d.alpha-=dt*.85;if(d.alpha<=0)oilDroplets.splice(i,1)}
+for(let i=oilBubbles.length-1;i>=0;i--){const b=oilBubbles[i];b.r+=dt*13;b.y-=dt*5;b.alpha-=dt*1.3;if(b.alpha<=0||b.r>=b.maxR)oilBubbles.splice(i,1)}
+for(let i=oilRipples.length-1;i>=0;i--){const r=oilRipples[i];r.rx+=dt*45;r.ry+=dt*22;r.alpha-=dt*.65;if(r.alpha<=0||r.rx>pan.rx*.92)oilRipples.splice(i,1)}
+updateDonenessUI()}
+function updateDonenessUI(){const pct=Math.min(100,Math.round(item.cookProgress*100)),t=I18N[lang];
+if(item.cookProgress<.12){cookDot.className='w-2 h-2 rounded-full bg-rose-400';cookText.textContent=`${t.raw} (${pct}%)`}
+else if(item.cookProgress<.68){cookDot.className='w-2 h-2 rounded-full bg-amber-400 animate-pulse';cookText.textContent=`${t.cooking} (${pct}%)`}
+else if(item.cookProgress<=1.15||noBurn){if(hasSauce||method==='sauce'){cookDot.className='w-2.5 h-2.5 rounded-full bg-orange-600';cookText.textContent=`${t.sauced} (${pct}%)`}
+else if(noBurn&&item.cookProgress>=.9){cookDot.className='w-2.5 h-2.5 rounded-full bg-emerald-500';cookText.textContent=`${t.perfect} (${pct}%)`}
+else{cookDot.className='w-2.5 h-2.5 rounded-full bg-emerald-600';cookText.textContent=`${t.golden} (${pct}%)`}}
+else{cookDot.className='w-2.5 h-2.5 rounded-full bg-stone-800';cookText.textContent=`${t.burnt} (${pct}%)`}}
+
+function drawBackgroundDecor(w,h){const wg=ctx.createLinearGradient(0,0,0,h*.55);wg.addColorStop(0,'#f7edd8');wg.addColorStop(1,'#efe2cc');ctx.fillStyle=wg;ctx.fillRect(0,0,w,h);
+const fy=h*.72;ctx.fillStyle='#d4b88a';ctx.fillRect(0,fy,w,h-fy);ctx.strokeStyle='rgba(120,90,50,.18)';ctx.lineWidth=1;for(let y=fy;y<h;y+=14){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}for(let x=0;x<w;x+=48){ctx.beginPath();ctx.moveTo(x,fy);ctx.lineTo(x,h);ctx.stroke()}
+function dl(lx,ly,sc){ctx.save();ctx.translate(lx,ly);ctx.scale(sc,sc);ctx.strokeStyle='#8a6a40';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-28);ctx.lineTo(0,-8);ctx.stroke();const lg=ctx.createLinearGradient(-14,-8,14,28);lg.addColorStop(0,'#e85d3a');lg.addColorStop(.5,'#c94528');lg.addColorStop(1,'#a8321a');ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(-12,-6);ctx.quadraticCurveTo(-16,8,-10,22);ctx.lineTo(10,22);ctx.quadraticCurveTo(16,8,12,-6);ctx.closePath();ctx.fill();ctx.fillStyle='#6b3a18';ctx.beginPath();ctx.ellipse(0,-6,13,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8b4518';ctx.beginPath();ctx.ellipse(0,22,11,3.5,0,0,Math.PI*2);ctx.fill();ctx.restore()}
+dl(28,38,.85);dl(w-28,38,.85);
+if(dishName){ctx.fillStyle='rgba(44,33,24,.75)';ctx.beginPath();ctx.roundRect(w/2-70,h*.58,140,22,8);ctx.fill();ctx.fillStyle='#fff8e8';ctx.font='600 11px Inter,sans-serif';ctx.textAlign='center';ctx.fillText(dishName,w/2,h*.58+15)}}
+function drawDiningSeats(){seats.forEach((seat,idx)=>{const{cx,cy,w}=getSeatRect(idx),cw=Math.min(w-8,148),ch=78,x0=cx-cw/2,y0=cy-ch/2;ctx.save();
+ctx.fillStyle='#8b5e3c';ctx.beginPath();ctx.roundRect(x0+10,y0-8,cw-20,18,4);ctx.fill();ctx.fillStyle='#6e4a2e';ctx.fillRect(x0+14,y0+ch-4,6,10);ctx.fillRect(x0+cw-20,y0+ch-4,6,10);
+const tg=ctx.createLinearGradient(x0,y0,x0,y0+ch);if(seat.state==='unpaid'){tg.addColorStop(0,'#ffe8e0');tg.addColorStop(1,'#f5d0c8')}else if(seat.state==='eating'){tg.addColorStop(0,'#fff6e0');tg.addColorStop(1,'#f0e0c0')}else{tg.addColorStop(0,'#f0e4d0');tg.addColorStop(1,'#e4d4b8')}
+ctx.fillStyle=tg;ctx.strokeStyle=seat.state==='unpaid'?'#d9483b':seat.state==='waiting'?'#a07850':'#c4a878';ctx.lineWidth=seat.state==='unpaid'?2.2:1.4;ctx.beginPath();ctx.roundRect(x0,y0,cw,ch,10);ctx.fill();ctx.stroke();
+if(seat.state==='empty'){ctx.fillStyle='#8b7a65';ctx.font='600 11px Inter,sans-serif';ctx.textAlign='center';ctx.fillText(lang==='vi'?`Bàn ${idx+1}: Trống`:`Table ${idx+1}: Empty`,cx,cy+2);ctx.restore();return}
+const ax=x0+22,ay=cy-6;ctx.fillStyle=seat.shirt;ctx.beginPath();ctx.arc(ax,ay+14,11,Math.PI,0);ctx.fill();ctx.font='20px "Segoe UI Emoji","Apple Color Emoji",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(seat.avatar,ax,ay-2);
+const ix=x0+40;ctx.textAlign='left';ctx.textBaseline='alphabetic';const gn=lang==='vi'?seat.name:seat.enName;ctx.fillStyle='#2c2118';ctx.font='700 11px Inter,sans-serif';ctx.fillText(gn,ix,y0+18);
+if(seat.state==='waiting'){const fo=FOODS.find(f=>f.id===seat.wantedFood)||FOODS[0];ctx.fillStyle='#5a4a38';ctx.font='600 10px Inter,sans-serif';ctx.fillText(lang==='vi'?`Đợi: ${fo.vi}`:`Wants: ${fo.en}`,ix,y0+34);ctx.fillStyle='#a8431a';ctx.font='600 10px Inter,sans-serif';ctx.fillText(lang==='vi'?'Chạm để đưa món':'Tap to serve',ix,y0+50)}
+else if(seat.state==='eating'){const secs=Math.ceil(seat.eatTimer);ctx.fillStyle='#9c6214';ctx.font='700 10px Inter,sans-serif';ctx.fillText(lang==='vi'?`Đang ăn: ${secs}s`:`Eating: ${secs}s`,ix,y0+33);const bw=Math.max(36,cw-50),bh=6,bx=ix,by=y0+42;ctx.fillStyle='#e5dcc8';ctx.beginPath();ctx.roundRect(bx,by,bw,bh,3);ctx.fill();const ratio=Math.max(0,Math.min(1,seat.eatTimer/seat.maxEatTime));ctx.fillStyle='#389e54';ctx.beginPath();ctx.roundRect(bx,by,bw*ratio,bh,3);ctx.fill()}
+else if(seat.state==='unpaid'){ctx.fillStyle='#c93b2b';ctx.font='700 10px Inter,sans-serif';ctx.fillText(lang==='vi'?'Quên trả tiền!':'Forgot to pay!',ix,y0+34);ctx.fillStyle='#a6281b';ctx.font='600 10px Inter,sans-serif';ctx.fillText(lang==='vi'?'Chạm để nhắc!':'Tap to remind!',ix,y0+50)}
+else if(seat.state==='done'){ctx.fillStyle='#2c7a44';ctx.font='700 11px Inter,sans-serif';ctx.fillText('+100 🪙',ix,y0+38)}
+ctx.restore()})}
+function drawPanAndLiquid(){const{cx,cy,rx,ry,height}=pan;ctx.save();ctx.fillStyle='rgba(62,48,30,.14)';ctx.beginPath();ctx.ellipse(cx,cy+height+5,rx*1.02,ry*.92,0,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle='#333536';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.ellipse(cx-rx-8,cy+12,18,13,0,Math.PI*.45,Math.PI*1.55);ctx.stroke();ctx.beginPath();ctx.ellipse(cx+rx+8,cy+12,18,13,0,-Math.PI*.55,Math.PI*.55);ctx.stroke();
+const bg=ctx.createLinearGradient(cx-rx,cy,cx+rx,cy);bg.addColorStop(0,'#1e2021');bg.addColorStop(.3,'#343739');bg.addColorStop(.6,'#252729');bg.addColorStop(1,'#2b2d2f');ctx.fillStyle=bg;ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,Math.PI,Math.PI*2);ctx.lineTo(cx+rx,cy+height);ctx.ellipse(cx,cy+height,rx,ry,0,0,Math.PI);ctx.closePath();ctx.fill();
+ctx.fillStyle='#3a3d3f';ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);ctx.fill();const irx=rx*.92,iry=ry*.89;ctx.fillStyle='#18191a';ctx.beginPath();ctx.ellipse(cx,cy+2,irx,iry,0,0,Math.PI*2);ctx.fill();
+const orx=irx*.985,ory=iry*.96,oy=cy+5;const lg=ctx.createRadialGradient(cx,oy-6,10,cx,oy,orx);
+if(method==='fry'){lg.addColorStop(0,'#e6b23c');lg.addColorStop(.6,'#c9881c');lg.addColorStop(1,'#8c5409')}else if(method==='panfry'){lg.addColorStop(0,'#f2cc6b');lg.addColorStop(.65,'#d9a432');lg.addColorStop(1,'#a67314')}else if(method==='sauce'){lg.addColorStop(0,'#c45c26');lg.addColorStop(.55,'#9a3a12');lg.addColorStop(1,'#5c2008')}else{lg.addColorStop(0,'#b87a3d');lg.addColorStop(.65,'#8c5523');lg.addColorStop(1,'#5e3410')}
+ctx.fillStyle=lg;ctx.beginPath();ctx.ellipse(cx,oy,orx,ory,0,0,Math.PI*2);ctx.fill();oilRipples.forEach(r=>{ctx.strokeStyle=`rgba(255,236,175,${r.alpha})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(r.x,r.y,r.rx,r.ry,0,0,Math.PI*2);ctx.stroke()});ctx.restore()}
+function drawItem(){updateFriedTexture();const ds=Math.min(pan.rx*1.15,175),by=item.inPan?Math.sin(item.wobblePhase*2.2)*2:Math.sin(item.wobblePhase*.7)*3,tl=item.inPan?Math.sin(item.wobblePhase*1.7)*.035:0;ctx.save();ctx.translate(item.x,item.y+by);ctx.rotate(tl);
+if(item.inPan){ctx.shadowColor='rgba(110,56,5,.35)';ctx.shadowBlur=10;ctx.shadowOffsetY=3}else{ctx.shadowColor='rgba(45,38,28,.18)';ctx.shadowBlur=14;ctx.shadowOffsetY=10}
+ctx.drawImage(friedCanvas,-ds/2,-ds/2,ds,ds);if(item.inPan){ctx.globalCompositeOperation='source-atop';ctx.fillStyle=method==='soak'?'rgba(155,92,32,.28)':method==='sauce'?'rgba(160,50,15,.25)':'rgba(224,152,28,.22)';ctx.fillRect(-ds/2,-ds/2,ds,ds)}ctx.restore()}
+function drawCoinBowlAndFlyingCoins(){const{cx,cy,rx,ry,height,bounce}=bowl,sy=1-bounce*.14;ctx.save();ctx.translate(cx,cy);ctx.scale(1+bounce*.08,sy);
+ctx.fillStyle='rgba(55,40,25,.16)';ctx.beginPath();ctx.ellipse(0,height+3,rx*.95,ry*.85,0,0,Math.PI*2);ctx.fill();
+const bg=ctx.createLinearGradient(-rx,0,rx,0);bg.addColorStop(0,'#d8ccb8');bg.addColorStop(.5,'#f5efe2');bg.addColorStop(1,'#c4b69e');ctx.fillStyle=bg;ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI);ctx.quadraticCurveTo(rx*.72,height,0,height);ctx.quadraticCurveTo(-rx*.72,height,-rx,0);ctx.closePath();ctx.fill();ctx.strokeStyle='#9e9078';ctx.lineWidth=1.5;ctx.stroke();
+ctx.fillStyle='#ebe2d0';ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+const st=Math.min(8,Math.floor(totalCoins/100));for(let i=0;i<st;i++){ctx.fillStyle='#f2be24';ctx.beginPath();ctx.ellipse((i%2===0?-5:6),-2-i*2.5,11,5.5,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b88208';ctx.lineWidth=1;ctx.stroke()}
+ctx.fillStyle='#4f463b';ctx.font='700 10px Inter,sans-serif';ctx.textAlign='center';ctx.fillText(lang==='vi'?'BÁT XU':'COIN BOWL',0,height+14);ctx.restore();
+flyingCoins.forEach(c=>{const p=Math.min(1,c.t),x=c.startX+(c.endX-c.startX)*p,y=c.startY+(c.endY-c.startY)*p-4*p*(1-p)*c.arcHeight;ctx.save();ctx.translate(x,y);ctx.rotate(p*Math.PI*4);ctx.fillStyle='#f7c62b';ctx.beginPath();ctx.ellipse(0,0,9,6.5,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b57f04';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#fff3b0';ctx.font='bold 8px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('100',0,.5);ctx.restore()})}
+function drawParticles(){oilBubbles.forEach(b=>{ctx.save();ctx.strokeStyle=`rgba(255,248,220,${b.alpha})`;ctx.fillStyle=`rgba(255,244,195,${b.alpha*.25})`;ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()});
+oilDroplets.forEach(d=>{ctx.save();ctx.fillStyle=d.color;ctx.globalAlpha=d.alpha;ctx.beginPath();ctx.ellipse(d.x,d.y,d.r*.78,d.r*1.25,0,0,Math.PI*2);ctx.fill();ctx.restore()})}
+
+let lastTime=performance.now();function loop(now){const dt=Math.min(.05,(now-lastTime)/1000);lastTime=now;update(dt);const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);drawBackgroundDecor(w,h);drawDiningSeats();drawPanAndLiquid();drawItem();drawCoinBowlAndFlyingCoins();drawParticles();requestAnimationFrame(loop)}
+function getPointerPos(e){const r=canvas.getBoundingClientRect(),cx=e.touches?e.touches[0].clientX:e.clientX,cy=e.touches?e.touches[0].clientY:e.clientY;return{x:cx-r.left,y:cy-r.top}}
+function onPointerDown(e){initAudio();const pos=getPointerPos(e);for(let i=0;i<seats.length;i++){const r=getSeatRect(i);if(Math.abs(pos.x-r.cx)<=r.w*.48&&Math.abs(pos.y-r.cy)<=r.h*.48){const g=seats[i];if(g.state==='unpaid'){remindUnpaidGuests(g);return}if(g.state==='waiting'){serveWaitingGuest(g);return}if(g.state==='empty'){addGuestToSeat();return}}}
+const hr=Math.min(pan.rx*.72,95),dist=Math.hypot(pos.x-item.x,pos.y-item.y),inPan=Math.hypot((pos.x-pan.cx)/pan.rx,(pos.y-pan.cy)/pan.ry)<1.05;
+if(dist<=hr){item.isDragging=true;item.dragMoved=false;item.dragStartTime=performance.now();item.dragOffsetX=pos.x-item.x;item.dragOffsetY=pos.y-item.y;canvas.classList.add('grabbing')}else if(inPan&&!item.inPan)dropIntoPan()}
+function onPointerMove(e){if(!item.isDragging)return;e.preventDefault();const pos=getPointerPos(e),nx=pos.x-item.dragOffsetX,ny=pos.y-item.dragOffsetY;if(Math.hypot(nx-item.x,ny-item.y)>4)item.dragMoved=true;item.x=nx;item.y=ny}
+function onPointerUp(){if(!item.isDragging)return;item.isDragging=false;canvas.classList.remove('grabbing');if(!item.dragMoved&&performance.now()-item.dragStartTime<260){if(item.inPan)liftOutOfPan();else dropIntoPan();return}const dx=(item.x-pan.cx)/(pan.rx*.95),dy=(item.y-pan.cy)/(pan.ry*1.15);if(Math.hypot(dx,dy)<1)dropIntoPan();else liftOutOfPan()}
+function dropIntoPan(){item.targetY=pan.cy-2;item.inPan=true}function liftOutOfPan(){item.targetY=Math.max(pan.cy-pan.ry-72,canvas.clientHeight*.42);item.inPan=false}
+function resetCookingState(n=true){item.cookProgress=0;item.lastRenderedCook=-1;item.inPan=false;item.x=pan.cx;item.y=Math.max(pan.cy-pan.ry-72,canvas.clientHeight*.42);item.targetY=item.y;oilDroplets=[];oilBubbles=[];oilRipples=[];updateAudioSizzle(false);if(n)showToast(lang==='vi'?'Đã khôi phục nguyên liệu!':'Reset!')}
+
+
+function updateAutoButtons(){
+  const bc=document.getElementById('btnAutoCook'), bs=document.getElementById('btnAutoServe');
+  if(bc){bc.classList.toggle('ring-2', autoCook); bc.classList.toggle('ring-yellow-300', autoCook); bc.style.opacity = upgrades.autoCook || autoCook ? '1' : '0.55'}
+  if(bs){bs.classList.toggle('ring-2', autoServe); bs.classList.toggle('ring-yellow-300', autoServe); bs.style.opacity = upgrades.autoServe || autoServe ? '1' : '0.55'}
+}
+function grabRandomFoods(){
+  initAudio();
+  const n=grabCount();
+  selectedIds.clear();
+  const pool=[...FOODS];
+  for(let i=0;i<n && pool.length;i++){
+    const idx=Math.floor(Math.random()*pool.length);
+    selectedIds.add(pool[idx].id);
+    pool.splice(idx,1);
+  }
+  updateSelectedUI(); renderFoodSelectorUI();
+  showToast(lang==='vi'?(`Đã lấy ${selectedIds.size} nguyên liệu!`):(`Grabbed ${selectedIds.size} ingredients!`));
+}
+function runAutoCookStep(){
+  if(!autoCook) return;
+  if(item.cookProgress>=0.85) return; // ready enough
+  if(!item.inPan){ dropIntoPan(); return; }
+  // already cooking via update()
+}
+function runAutoServeStep(){
+  if(!autoServe) return;
+  // remind unpaid
+  if(seats.some(s=>s.state==='unpaid')){ remindUnpaidGuests(); return; }
+  // seat guests
+  if(seats.some(s=>s.state==='empty')){ addGuestToSeat(); return; }
+  // serve if cooked enough and someone waiting
+  if(item.cookProgress>=0.7 && seats.some(s=>s.state==='waiting')){
+    serveWaitingGuest();
+    // after serve, grab+combine random recipe-ish
+    setTimeout(()=>{
+      if(!autoServe&&!autoCook) return;
+      grabRandomFoods();
+      if(selectedIds.size>=2) doCombine();
+      else if(selectedIds.size===1) selectFoodPreset([...selectedIds][0]);
+      dropIntoPan();
+    }, 400);
+  } else if(item.cookProgress<0.25 && !item.inPan){
+    dropIntoPan();
+  }
+}
+function toggleAutoCook(){
+  initAudio();
+  if(!upgrades.autoCook){
+    showToast(lang==='vi'?'Cần nâng cấp Auto nấu trước!':'Unlock Auto Cook in Upgrades!');
+    openUpgradeModal(); return;
+  }
+  autoCook=!autoCook;
+  if(autoCook && !item.inPan) dropIntoPan();
+  updateAutoButtons();
+  showToast(autoCook?(lang==='vi'?'Auto nấu: BẬT':'Auto cook: ON'):(lang==='vi'?'Auto nấu: TẮT':'Auto cook: OFF'));
+}
+function toggleAutoServe(){
+  initAudio();
+  if(!upgrades.autoServe){
+    showToast(lang==='vi'?'Cần nâng cấp Auto phục vụ trước!':'Unlock Auto Serve in Upgrades!');
+    openUpgradeModal(); return;
+  }
+  autoServe=!autoServe;
+  updateAutoButtons();
+  showToast(autoServe?(lang==='vi'?'Auto phục vụ: BẬT':'Auto serve: ON'):(lang==='vi'?'Auto phục vụ: TẮT':'Auto serve: OFF'));
+}
+const UPGRADE_DEFS=[
+  {key:'cookSpeed', max:5, cost:150, vi:'Tốc độ nấu +25%', en:'Cook speed +25%'},
+  {key:'coinBonus', max:5, cost:200, vi:'Thưởng xu +25/bữa', en:'Coin bonus +25/meal'},
+  {key:'grabSize', max:4, cost:120, vi:'Lấy thêm nguyên liệu', en:'Grab more ingredients'},
+  {key:'autoCook', max:1, cost:300, vi:'Mở khóa Auto nấu', en:'Unlock Auto Cook', bool:true},
+  {key:'autoServe', max:1, cost:500, vi:'Mở khóa Auto phục vụ', en:'Unlock Auto Serve', bool:true}
+];
+function openUpgradeModal(){
+  document.getElementById('upgradeCoinsLabel').textContent=totalCoins;
+  const list=document.getElementById('upgradeList'); list.innerHTML='';
+  UPGRADE_DEFS.forEach(def=>{
+    const level = def.bool ? (upgrades[def.key]?1:0) : (upgrades[def.key]||0);
+    const maxed = level>=def.max;
+    const price = def.cost * (level+1);
+    const card=document.createElement('div');
+    card.className='flex items-center justify-between gap-2 p-3 rounded-xl bg-[#f5ebe0] border border-[#dfc9a4]';
+    card.innerHTML=`<div class="text-left"><div class="text-sm font-semibold text-[#2c2118]">${lang==='vi'?def.vi:def.en}</div>
+      <div class="text-[11px] text-[#6d5c48]">Lv ${level}/${def.max} ${maxed?'• MAX':('• '+price+' 🪙')}</div></div>`;
+    const btn=document.createElement('button');
+    btn.className='px-3 py-1.5 rounded-lg text-xs font-bold '+(maxed?'bg-[#ccc] text-[#666]':'bg-[#b87324] text-white hover:bg-[#9d601b]');
+    btn.textContent=maxed?'MAX':(lang==='vi'?'Mua':'Buy');
+    btn.disabled=maxed;
+    btn.addEventListener('click',()=>{
+      if(maxed) return;
+      if(totalCoins<price){showToast(lang==='vi'?'Không đủ xu!':'Not enough coins!');return}
+      totalCoins-=price; coinCountDisplay.textContent=totalCoins;
+      if(def.bool) upgrades[def.key]=true; else upgrades[def.key]=(upgrades[def.key]||0)+1;
+      saveSettings(); openUpgradeModal(); updateAutoButtons();
+      showToast(lang==='vi'?'Đã nâng cấp!':'Upgraded!');
+    });
+    card.appendChild(btn); list.appendChild(card);
+  });
+  const m=document.getElementById('upgradeModal'); m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+methodButtons.forEach(btn=>{btn.addEventListener('click',()=>{initAudio();method=btn.getAttribute('data-method');methodButtons.forEach(b=>{b.classList.toggle('active',b===btn);b.classList.toggle('inactive',b!==btn)});item.lastRenderedMethod='';if(method==='sauce'){hasSauce=true;showToast(I18N[lang].sauceApplied)}else showToast(`${I18N[lang][method]}`);saveSettings()})});
+btnCombine.addEventListener('click',()=>{initAudio();doCombine()});
+document.getElementById('btnGrabFoods').addEventListener('click',()=>grabRandomFoods());
+document.getElementById('btnAutoCook').addEventListener('click',()=>toggleAutoCook());
+document.getElementById('btnAutoServe').addEventListener('click',()=>toggleAutoServe());
+document.getElementById('btnUpgrade').addEventListener('click',()=>{initAudio();openUpgradeModal()});
+document.getElementById('closeUpgradeModal').addEventListener('click',()=>{document.getElementById('upgradeModal').classList.add('hidden');document.getElementById('upgradeModal').classList.remove('flex')});
+document.getElementById('closeUpgradeBtn').addEventListener('click',()=>{document.getElementById('upgradeModal').classList.add('hidden');document.getElementById('upgradeModal').classList.remove('flex')});
+
+btnRecipes.addEventListener('click',()=>{renderRecipeList();recipeModal.classList.remove('hidden');recipeModal.classList.add('flex')});
+closeRecipeModal.addEventListener('click',()=>{recipeModal.classList.add('hidden');recipeModal.classList.remove('flex')});
+closeRecipeBtn.addEventListener('click',()=>{recipeModal.classList.add('hidden');recipeModal.classList.remove('flex')});
+btnAddCustomer.addEventListener('click',()=>{initAudio();addGuestToSeat()});
+btnServeGuest.addEventListener('click',()=>{initAudio();serveWaitingGuest()});
+btnRemindPay.addEventListener('click',()=>{initAudio();remindUnpaidGuests()});
+langToggleBtn.addEventListener('click',()=>{lang=lang==='vi'?'en':'vi';langToggleBtn.textContent=lang==='vi'?'VI':'EN';
+document.getElementById('btnMethodFry').textContent=I18N[lang].fry;document.getElementById('btnMethodPanFry').textContent=I18N[lang].panfry;
+document.getElementById('btnMethodSoak').textContent=I18N[lang].soak;document.getElementById('btnMethodSauce').textContent=I18N[lang].sauce;
+document.getElementById('labelAddGuest').textContent=I18N[lang].addGuest;document.getElementById('labelServeGuest').textContent=I18N[lang].serveGuest;
+document.getElementById('labelRemindPay').textContent=I18N[lang].remindPay;document.getElementById('labelCombine').textContent=I18N[lang].combine;
+document.getElementById('labelRecipes').textContent=I18N[lang].recipes;helperCaption.textContent=I18N[lang].caption;
+try{document.getElementById('labelGrab').textContent=lang==='vi'?'Lấy đồ':'Grab';
+document.getElementById('labelAutoCook').textContent=lang==='vi'?'Auto nấu':'Auto cook';
+document.getElementById('labelAutoServe').textContent=lang==='vi'?'Auto phục vụ':'Auto serve';
+document.getElementById('labelUpgrade').textContent=lang==='vi'?'Nâng cấp':'Upgrade'}catch(e){}
+
+document.getElementById('modalMenuTitle').textContent=I18N[lang].menuTitle;document.getElementById('modalUploadText').textContent=I18N[lang].uploadText;
+renderFoodSelectorUI();updateSelectedUI();saveSettings()});
+btnUpload.addEventListener('click',()=>{initAudio();fileInput.click()});
+modalUploadTrigger.addEventListener('click',()=>{presetModal.classList.add('hidden');presetModal.classList.remove('flex');fileInput.click()});
+fileInput.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const img=new Image();img.onload=()=>loadUserImage(img);img.src=ev.target.result};r.readAsDataURL(f);fileInput.value=''});
+btnReset.addEventListener('click',()=>{initAudio();noBurn=false;dishName=null;hasSauce=false;resetCookingState(true)});
+btnPresetCycle.addEventListener('click',()=>{initAudio();const i=FOODS.findIndex(f=>f.id===currentFoodId);const n=FOODS[(i+1)%FOODS.length];selectFoodPreset(n.id);showToast(lang==='vi'?n.vi:n.en)});
+btnDownload.addEventListener('click',()=>{updateFriedTexture();const a=document.createElement('a'),ts=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');a.download=`bep-vang-${currentFoodId}-${method}-${ts}.png`;a.href=friedCanvas.toDataURL('image/png');document.body.appendChild(a);a.click();document.body.removeChild(a);showToast(lang==='vi'?'Đã tải PNG!':'Downloaded PNG!')});
+soundToggleBtn.addEventListener('click',()=>{initAudio();isMuted=!isMuted;iconSoundOn.classList.toggle('hidden',isMuted);iconSoundOff.classList.toggle('hidden',!isMuted);updateAudioSizzle(item.inPan);saveSettings()});
+presetMenuBtn.addEventListener('click',()=>{presetModal.classList.remove('hidden');presetModal.classList.add('flex')});
+closePresetModal.addEventListener('click',()=>{presetModal.classList.add('hidden');presetModal.classList.remove('flex')});
+infoBtn.addEventListener('click',()=>{infoModal.classList.remove('hidden');infoModal.classList.add('flex')});
+[closeInfoModal,closeInfoBtn].forEach(el=>el.addEventListener('click',()=>{infoModal.classList.add('hidden');infoModal.classList.remove('flex')}));
+canvas.addEventListener('mousedown',onPointerDown);window.addEventListener('mousemove',onPointerMove);window.addEventListener('mouseup',onPointerUp);
+canvas.addEventListener('touchstart',onPointerDown,{passive:false});window.addEventListener('touchmove',onPointerMove,{passive:false});window.addEventListener('touchend',onPointerUp);
+window.addEventListener('resize',resizeCanvas);
+
+document.getElementById('accountBtn').addEventListener('click',()=>{if(currentUser)openAccountPanel();else openAuthModal(false)});
+document.getElementById('closeAuthModal').addEventListener('click',()=>closeAuthModal());
+document.getElementById('tabLogin').addEventListener('click',()=>setAuthTab('login'));
+document.getElementById('tabRegister').addEventListener('click',()=>setAuthTab('register'));
+document.getElementById('authSubmitBtn').addEventListener('click',()=>doAuthSubmit());
+document.getElementById('authGuestBtn').addEventListener('click',()=>doGuestPlay());
+document.getElementById('closeAccountPanel').addEventListener('click',()=>{document.getElementById('accountPanel').classList.add('hidden');document.getElementById('accountPanel').classList.remove('flex')});
+document.getElementById('logoutBtn').addEventListener('click',()=>doLogout());
+document.getElementById('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')doAuthSubmit()});
+document.getElementById('authUsername').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('authPassword').focus()});
+window.onload=function(){
+  updateAccountButton();
+  if(!currentUser){openAuthModal(true)} else {closeAuthModal()}
+methodButtons.forEach(b=>{const m=b.getAttribute('data-method');b.classList.toggle('active',m===method);b.classList.toggle('inactive',m!==method)});
+document.getElementById('btnMethodFry').textContent=I18N[lang].fry;document.getElementById('btnMethodPanFry').textContent=I18N[lang].panfry;
+document.getElementById('btnMethodSoak').textContent=I18N[lang].soak;document.getElementById('btnMethodSauce').textContent=I18N[lang].sauce;
+document.getElementById('labelAddGuest').textContent=I18N[lang].addGuest;document.getElementById('labelServeGuest').textContent=I18N[lang].serveGuest;
+document.getElementById('labelRemindPay').textContent=I18N[lang].remindPay;document.getElementById('labelCombine').textContent=I18N[lang].combine;
+document.getElementById('labelRecipes').textContent=I18N[lang].recipes;helperCaption.textContent=I18N[lang].caption;
+try{document.getElementById('labelGrab').textContent=lang==='vi'?'Lấy đồ':'Grab';
+document.getElementById('labelAutoCook').textContent=lang==='vi'?'Auto nấu':'Auto cook';
+document.getElementById('labelAutoServe').textContent=lang==='vi'?'Auto phục vụ':'Auto serve';
+document.getElementById('labelUpgrade').textContent=lang==='vi'?'Nâng cấp':'Upgrade'}catch(e){}
+
+document.getElementById('modalMenuTitle').textContent=I18N[lang].menuTitle;document.getElementById('modalUploadText').textContent=I18N[lang].uploadText;
+resizeCanvas();renderFoodSelectorUI();selectFoodPreset(currentFoodId);updateUnpaidBadge();requestAnimationFrame(loop)};
+})();
+</script>
+</body>
+</html>
